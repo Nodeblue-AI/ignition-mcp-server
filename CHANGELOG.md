@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0] - 2026-12-25
+
+### Added
+- **`tags_file` on `get_tags`, `list_udts`, and `get_udt`**: Ignition project exports don't include tags, so these tools returned nothing for a normal export. Pass a Tag Browser JSON export, or save it next to the project as `tags.json`, `<project>-tags.json`, or `<project>_tags.json`.
+- View bindings now include the `tagPath` they read from.
+
+### Changed
+- `get_tags`, `list_udts`, and `get_udt` explain how to export tags when there are none to read, instead of returning an empty list.
+- README rewritten, with setup for Claude Code, Codex, Grok Build, Cursor, Claude Desktop, and VS Code.
+
+### Fixed
+- UDT definitions are found inside folders, including the `_types_` folder Ignition keeps them in.
+- A `.zip` exported again over the same filename is reopened instead of returning the old project, and is no longer held open.
+- Credentials written into `--gateway-url` are removed from the URL so they don't appear in error messages.
+
 ## [0.5.0] - 2026-08-13
 
 ### Changed

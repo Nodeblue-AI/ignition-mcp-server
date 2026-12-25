@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import zipfile
 from abc import ABC, abstractmethod
@@ -12,6 +13,8 @@ from typing import Any
 
 class ProjectSource(ABC):
     """Abstract interface for reading Ignition project files."""
+
+    path: Path | None = None
 
     @abstractmethod
     def project_info(self) -> dict[str, Any]:
@@ -31,6 +34,7 @@ class ProjectSource(ABC):
 
 class DirectoryProjectSource(ProjectSource):
     def __init__(self, path: Path) -> None:
+        self.path = path
         self._root = path
 
     def project_info(self) -> dict[str, Any]:
@@ -54,7 +58,9 @@ class DirectoryProjectSource(ProjectSource):
 
 class ZipProjectSource(ProjectSource):
     def __init__(self, path: Path) -> None:
-        self._zf = zipfile.ZipFile(path, "r")
+        self.path = path
+        # Read into memory so the export isn't locked open and can be replaced on Windows.
+        self._zf = zipfile.ZipFile(io.BytesIO(path.read_bytes()), "r")
         # Detect project root inside zip (may be nested one level)
         self._prefix = ""
         for name in self._zf.namelist():
@@ -93,20 +99,29 @@ class ZipProjectSource(ProjectSource):
             pass
 
 
-@lru_cache(maxsize=16)
 def open_project(path: str) -> ProjectSource:
     """Open an Ignition project from a .zip file or directory path.
 
-    Results are cached — repeated calls with the same path return the same source.
+    Repeated calls for an unchanged project return the same source. A .zip that has been
+    exported again is reopened. Directories are always read live.
     """
     p = Path(path).resolve()
-    path_str = str(p)  # normalize for cache key
     if not p.exists():
         raise FileNotFoundError(f"Project path not found: {path}")
     if p.is_file() and p.suffix == ".zip":
-        return ZipProjectSource(p)
+        stat = p.stat()
+        return _open_cached(p, stat.st_mtime_ns, stat.st_size)
     if p.is_dir():
         if not (p / "project.json").exists():
             raise FileNotFoundError(f"No project.json found in {path}")
-        return DirectoryProjectSource(p)
+        return _open_cached(p)
     raise ValueError(f"Path must be a .zip file or directory: {path}")
+
+
+@lru_cache(maxsize=8)
+def _open_cached(path: Path, mtime_ns: int = 0, size: int = 0) -> ProjectSource:
+    """Open one version of a project. mtime_ns and size only identify that version."""
+    return ZipProjectSource(path) if path.is_file() else DirectoryProjectSource(path)
+
+
+open_project.cache_clear = _open_cached.cache_clear  # type: ignore[attr-defined]

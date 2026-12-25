@@ -79,17 +79,23 @@ def ping() -> str:
 
 
 @mcp.tool
-def get_tags(project_path: str, tag_path: str = "", provider: str = "default") -> str:
+def get_tags(
+    project_path: str, tag_path: str = "", provider: str = "default", tags_file: str = ""
+) -> str:
     """Get tags from an Ignition project, optionally filtered by folder path.
 
     Args:
         project_path: Path to Ignition project directory or .zip export.
-        tag_path: Optional folder path to filter (e.g. "Conveyors/Line1").
+        tag_path: Optional folder path to filter (e.g. "Pumps/P101").
         provider: Tag provider name (default: "default"). Use list_tag_providers to discover.
+        tags_file: Optional Tag Browser JSON export. Project exports don't include tags, so pass
+            this unless a tags.json is saved next to the project.
     """
     try:
         source = open_project(project_path)
-        result = tags.parse_tags(source, tag_path, provider)
+        if not tags.has_tags(source, tags_file):
+            return _error(tags.NO_TAGS_MESSAGE)
+        result = tags.parse_tags(source, tag_path, provider, tags_file)
         return json.dumps(result, indent=2)
     except FileNotFoundError as e:
         return _error(str(e))
@@ -183,15 +189,19 @@ def get_script(project_path: str, script_path: str) -> str:
 
 
 @mcp.tool
-def list_udts(project_path: str) -> str:
+def list_udts(project_path: str, tags_file: str = "") -> str:
     """List all UDT (User Defined Type) names in an Ignition project.
 
     Args:
         project_path: Path to Ignition project directory or .zip export.
+        tags_file: Optional Tag Browser JSON export. Project exports don't include tags, so pass
+            this unless a tags.json is saved next to the project.
     """
     try:
         source = open_project(project_path)
-        return json.dumps(udts.list_udts(source), indent=2)
+        if not tags.has_tags(source, tags_file):
+            return _error(tags.NO_TAGS_MESSAGE)
+        return json.dumps(udts.list_udts(source, tags_file), indent=2)
     except FileNotFoundError as e:
         return _error(str(e))
     except Exception as e:
@@ -199,16 +209,20 @@ def list_udts(project_path: str) -> str:
 
 
 @mcp.tool
-def get_udt(project_path: str, udt_name: str = "") -> str:
+def get_udt(project_path: str, udt_name: str = "", tags_file: str = "") -> str:
     """Get UDT definition(s) with member details.
 
     Args:
         project_path: Path to Ignition project directory or .zip export.
         udt_name: Optional UDT name. If empty, returns all UDTs.
+        tags_file: Optional Tag Browser JSON export. Project exports don't include tags, so pass
+            this unless a tags.json is saved next to the project.
     """
     try:
         source = open_project(project_path)
-        result = udts.get_udt(source, udt_name or None)
+        if not tags.has_tags(source, tags_file):
+            return _error(tags.NO_TAGS_MESSAGE)
+        result = udts.get_udt(source, udt_name or None, tags_file)
         return json.dumps(result, indent=2)
     except FileNotFoundError as e:
         return _error(str(e))
@@ -295,7 +309,7 @@ def read_tag(tag_path: str) -> str:
     gateway with the WebDev module installed.
 
     Args:
-        tag_path: Tag path(s), comma-separated for multiple (e.g. "[default]Conveyors/Line1/Speed").
+        tag_path: Tag path(s), comma-separated for multiple (e.g. "[default]Pumps/P101/Speed").
     """
     try:
         gw = _require_gateway()
@@ -317,7 +331,7 @@ def write_tag(tag_path: str, value: str) -> str:
     The value is sent as-is; the gateway handles type coercion.
 
     Args:
-        tag_path: Full tag path (e.g. "[default]Conveyors/Line1/Speed").
+        tag_path: Full tag path (e.g. "[default]Pumps/P101/Speed").
         value: Value to write (string representation — gateway coerces to tag data type).
     """
     try:
@@ -373,7 +387,7 @@ def get_history(tag_path: str, start: str, end: str) -> str:
     configured on the gateway.
 
     Args:
-        tag_path: Full tag path (e.g. "[default]Conveyors/Line1/Speed").
+        tag_path: Full tag path (e.g. "[default]Pumps/P101/Speed").
         start: Start time as ISO 8601 (e.g. "2026-04-12T00:00:00Z").
         end: End time as ISO 8601 (e.g. "2026-04-12T12:00:00Z").
     """

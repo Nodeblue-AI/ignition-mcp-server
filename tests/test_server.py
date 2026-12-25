@@ -415,3 +415,120 @@ class TestErrorHandling:
         server._gateway = None
         result = json.loads(server.get_history("[default]test", "2026-01-01", "2026-01-02"))
         assert "error" in result
+
+
+# ── Separate Tag Exports ────────────────────────────────────
+
+
+TAG_EXPORT = {
+    "name": "",
+    "tagType": "Provider",
+    "tags": [
+        {"name": "Pumps", "tagType": "Folder", "tags": [
+            {"name": "Speed", "tagType": "AtomicTag", "valueSource": "opc",
+             "opcItemPath": "ns=1;s=[PLC]P101.Speed"},
+        ]},
+        {"name": "_types_", "tagType": "Folder", "tags": [
+            {"name": "Valve", "tagType": "UdtType", "tags": []},
+            {"name": "Motors", "tagType": "Folder", "tags": [
+                {"name": "VFD", "tagType": "UdtType", "tags": [
+                    {"name": "Hz", "tagType": "AtomicTag", "dataType": "Float4"}]},
+            ]},
+        ]},
+    ],
+}
+
+
+class TestSeparateTagExport:
+    """A real project export has no tags folder; tags come from the Tag Browser."""
+
+    @pytest.fixture
+    def project(self, tmp_path):
+        root = tmp_path / "Plant"
+        root.mkdir()
+        (root / "project.json").write_text('{"title": "Plant"}')
+        return root
+
+    @pytest.fixture
+    def export(self, tmp_path):
+        f = tmp_path / "elsewhere" / "export.json"
+        f.parent.mkdir()
+        f.write_text(json.dumps(TAG_EXPORT), encoding="utf-8")
+        return f
+
+    def test_no_tags_explains_how_to_export(self, project):
+        from ignition_mcp_server.server import get_tags, get_udt, list_udts
+        for tool in (get_tags, list_udts, get_udt):
+            assert "tags_file" in json.loads(tool(str(project)))["error"]
+
+    def test_explicit_file(self, project, export):
+        from ignition_mcp_server.server import get_tags
+        result = json.loads(get_tags(str(project), "Pumps", tags_file=str(export)))
+        assert [t["name"] for t in result] == ["Speed"]
+
+    def test_nested_udts(self, project, export):
+        source = open_project(str(project))
+        assert udts.list_udts(source, str(export)) == ["Motors/VFD", "Valve"]
+        for name in ("VFD", "Motors/VFD"):
+            assert udts.get_udt(source, name, str(export))[0]["members"][0]["name"] == "Hz"
+
+    @pytest.mark.parametrize("name", ["tags.json", "Plant-tags.json", "Plant_tags.json"])
+    def test_file_next_to_project(self, project, name):
+        (project.parent / name).write_text(json.dumps(TAG_EXPORT), encoding="utf-8")
+        source = open_project(str(project))
+        assert tags.list_tag_providers(source) == ["default"]
+        assert tags.parse_tags(source, "Pumps")[0]["name"] == "Speed"
+        assert tags.parse_tags(source, provider="edge") == []
+
+    def test_file_next_to_zip(self, project):
+        import zipfile
+        z = project.parent / "Site.zip"
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.write(project / "project.json", "project.json")
+        (project.parent / "Site-tags.json").write_text(json.dumps(TAG_EXPORT), encoding="utf-8")
+        assert tags.parse_tags(open_project(str(z)), "Pumps")[0]["name"] == "Speed"
+
+    def test_unrelated_file_is_not_guessed(self, project):
+        (project.parent / "other-plant-tags.json").write_text(json.dumps(TAG_EXPORT))
+        assert tags.parse_tags(open_project(str(project))) == []
+
+    def test_tags_inside_project_win(self, tmp_path):
+        import shutil
+        shutil.copytree(DIR_PROJECT, tmp_path / "p")
+        (tmp_path / "tags.json").write_text(json.dumps(TAG_EXPORT))
+        names = {t["name"] for t in tags.parse_tags(open_project(str(tmp_path / "p")))}
+        assert "SystemClock" in names and "Pumps" not in names
+
+    def test_single_folder_export_keeps_its_name(self, project, tmp_path):
+        f = tmp_path / "folder.json"
+        f.write_text("\ufeff" + json.dumps(TAG_EXPORT["tags"][0]), encoding="utf-8")
+        assert tags.parse_tags(open_project(str(project)), "Pumps", tags_file=str(f))
+
+    @pytest.mark.parametrize("content", ["<Tags/>", "{}", "[1, 2]"])
+    def test_wrong_file_is_an_error(self, project, tmp_path, content):
+        from ignition_mcp_server.server import get_tags
+        f = tmp_path / "bad.json"
+        f.write_text(content)
+        assert "error" in json.loads(get_tags(str(project), tags_file=str(f)))
+
+
+def test_zip_exported_again_is_reopened(tmp_path):
+    import zipfile
+    z = tmp_path / "p.zip"
+    for title in ("Old", "New project"):
+        with zipfile.ZipFile(z, "w") as zf:
+            zf.writestr("project.json", json.dumps({"title": title}))
+        assert open_project(str(z)).project_info()["title"] == title
+    assert open_project(str(z)) is open_project(str(z))
+
+
+def test_view_binding_includes_tag_path():
+    view = json.dumps(views.get_view(open_project(str(DIR_PROJECT)), "Overview"))
+    assert "[default]Conveyors/Line1/Speed" in json.loads(json.dumps(view))
+
+
+def test_gateway_url_credentials_are_not_leaked():
+    from ignition_mcp_server.gateway_client import GatewayClient
+    client = GatewayClient("http://admin:p%40ss@127.0.0.1:1/")
+    assert client.base_url == "http://127.0.0.1:1"
+    assert client._auth == ("admin", "p@ss")

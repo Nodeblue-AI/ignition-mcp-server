@@ -4,23 +4,35 @@ from __future__ import annotations
 
 from typing import Any
 
+from ignition_mcp_server.parsers.tags import load_tag_tree
 from ignition_mcp_server.project_source import ProjectSource
 
 
-def list_udts(source: ProjectSource) -> list[str]:
-    """Return names of all UDT definitions in the project."""
-    tags = _load_all_tags(source)
-    return sorted(t["name"] for t in tags if t.get("tagType") == "UdtType")
+def list_udts(source: ProjectSource, tags_file: str = "") -> list[str]:
+    """Return names of all UDT definitions, with their folder path if they are nested."""
+    return sorted(name for name, _ in _find_udts(load_tag_tree(source, tags_file=tags_file)))
 
 
-def get_udt(source: ProjectSource, udt_name: str | None = None) -> list[dict[str, Any]]:
+def get_udt(
+    source: ProjectSource, udt_name: str | None = None, tags_file: str = ""
+) -> list[dict[str, Any]]:
     """Return UDT definition(s). If udt_name is None, return all."""
-    tags = _load_all_tags(source)
-    udts = [t for t in tags if t.get("tagType") == "UdtType"]
+    found = _find_udts(load_tag_tree(source, tags_file=tags_file))
     if udt_name:
-        udts = [t for t in udts if t["name"] == udt_name]
+        found = [(n, t) for n, t in found if udt_name in (n, t["name"])]
+    return [{**_summarize_udt(t), "name": n} for n, t in found]
 
-    return [_summarize_udt(u) for u in udts]
+
+def _find_udts(tags: list[dict[str, Any]], folder: str = "") -> list[tuple[str, dict[str, Any]]]:
+    """Find UDT definitions at any depth. Ignition keeps them under a "_types_" folder."""
+    found: list[tuple[str, dict[str, Any]]] = []
+    for tag in tags:
+        path = f"{folder}/{tag['name']}" if folder else tag["name"]
+        if tag.get("tagType") == "UdtType":
+            found.append((path.removeprefix("_types_/"), tag))
+        elif tag.get("tagType") == "Folder":
+            found.extend(_find_udts(tag.get("tags", []), path))
+    return found
 
 
 def _summarize_udt(udt: dict[str, Any]) -> dict[str, Any]:
@@ -39,13 +51,3 @@ def _summarize_udt(udt: dict[str, Any]) -> dict[str, Any]:
     if "documentation" in udt:
         result["documentation"] = udt["documentation"]
     return result
-
-
-def _load_all_tags(source: ProjectSource) -> list[dict[str, Any]]:
-    """Load the flat top-level tag list from the default provider."""
-    try:
-        data = source.read_json("tags/default/tags.json")
-    except (FileNotFoundError, KeyError):
-        return []
-    tags = data.get("tags", data) if isinstance(data, dict) else data
-    return tags if isinstance(tags, list) else []

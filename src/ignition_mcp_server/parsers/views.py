@@ -63,7 +63,11 @@ def _extract_bindings(prop_config: dict[str, Any], prefix: str = "") -> list[dic
         if isinstance(val, dict):
             if "binding" in val:
                 b = val["binding"]
-                bindings.append({"property": path, "type": b.get("type", "unknown")})
+                entry = {"property": path, "type": b.get("type", "unknown")}
+                tag_path = (b.get("config") or {}).get("tagPath")
+                if tag_path:
+                    entry["tagPath"] = tag_path
+                bindings.append(entry)
             else:
                 bindings.extend(_extract_bindings(val, path))
     return bindings

@@ -3,11 +3,10 @@
 > An MCP server that lets an AI agent read Ignition projects: tags, views, scripts, alarms, and queries. It can also read live values from a gateway.
 
 [![PyPI](https://img.shields.io/pypi/v/ignition-mcp-server.svg)](https://pypi.org/project/ignition-mcp-server/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Nodeblue-AI/ignition-mcp-server/blob/main/LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![MCP](https://img.shields.io/badge/protocol-MCP-green.svg)](https://modelcontextprotocol.io/)
 
-> [!NOTE]
 > Built by [Nodeblue](https://www.nodeblue.ai), an independent applied research lab. [Nexus](https://www.nodeblue.ai/nexus), our research system for understanding control systems, was first built on these connectors.
 
 ### The Nodeblue open-source connectors
@@ -86,8 +85,7 @@ ignition-mcp-server --gateway-url https://my-gateway:8088 --gateway-username adm
 
 This enables the read-only live tools: `read_tag` and `get_history`. Requires the [WebDev module](https://www.docs.inductiveautomation.com/docs/8.1/ignition-modules/web-dev) on the gateway with API endpoints configured (see [Gateway Setup](#gateway-setup) below).
 
-> [!WARNING]
-> **Live writes are disabled by default.** `write_tag` and `execute_script` can change values on a running SCADA system and actuate real equipment. To enable them, you must explicitly opt in with `--enable-writes`:
+> ⚠️ **Live writes are disabled by default.** `write_tag` and `execute_script` can change values on a running SCADA system and actuate real equipment. To enable them, you must explicitly opt in with `--enable-writes`:
 >
 > ```bash
 > ignition-mcp-server --gateway-url https://my-gateway:8088 --enable-writes
@@ -183,7 +181,7 @@ Connect from any MCP client using the SSE URL: `http://<host>:8080/sse`
 ### `ping`
 Health check. Returns `"pong"`.
 
-### `get_tags(project_path, tag_path?, provider?)`
+### `get_tags(project_path, tag_path?, provider?, tags_file?)`
 Browse tags in the project. Optionally filter by folder path and tag provider.
 
 ```
@@ -218,10 +216,10 @@ Get the source code of a project script.
 get_script("/path/to/project", "ignition/script-python/utils")
 ```
 
-### `list_udts(project_path)`
+### `list_udts(project_path, tags_file?)`
 List all UDT (User Defined Type) definition names.
 
-### `get_udt(project_path, udt_name?)`
+### `get_udt(project_path, udt_name?, tags_file?)`
 Get UDT definition(s) with member details, parameters, and documentation.
 
 ```
@@ -298,6 +296,16 @@ Requires `--gateway-url` at startup.
 | **Project directory** (8.1+ or 8.3+) | Point `project_path` to the project folder containing `project.json` |
 | **Project export** (`.zip`) | Point `project_path` to the `.zip` file exported from Ignition Gateway or Designer |
 | **8.3 filesystem** | Point to `data/projects/<ProjectName>/` on the Gateway |
+
+---
+
+## Exporting Tags
+
+Ignition keeps tags on the gateway, so a project export doesn't include them. `get_tags`, `list_udts`, and `get_udt` need a separate tag export.
+
+In the Designer's Tag Browser, open **More Options** and choose **Export Tags** to get a JSON file ([Ignition docs](https://www.docs.inductiveautomation.com/docs/8.1/platform/tags/exporting-and-importing-tags)). Then either pass it as `tags_file`, or save it next to the project as `tags.json` or `<project>-tags.json` and it will be found automatically.
+
+UDT definitions are exported separately from the UDT Definitions tab.
 
 ---
 
@@ -385,6 +393,10 @@ See the [Ignition WebDev docs](https://www.docs.inductiveautomation.com/docs/8.1
 - [x] `write_tag` / `execute_script` disabled by default — opt in with `--enable-writes`
 - [x] Safety warnings in tool descriptions and CLI help
 
+### v0.6: Separate Tag Exports ✅
+- [x] `tags_file` on `get_tags`, `list_udts`, and `get_udt`
+- [x] View bindings include their tag path
+
 ### Maintenance
 - [x] PyPI publication (`pip install ignition-mcp-server`)
 - [ ] New Ignition version format support as releases come out
@@ -430,8 +442,8 @@ src/ignition_mcp_server/
     └── named_queries.py # Named query parser
 
 tests/
-├── test_server.py       # 59 tests — parsers, project sources, error handling
-├── test_gateway.py      # 18 tests — live gateway tools + write gating with mock HTTP server
+├── test_server.py       # Parsers, project sources, error handling
+├── test_gateway.py      # Live gateway tools + write gating with mock HTTP server
 └── fixtures/
     ├── sample-project/  # Synthetic Ignition project (directory)
     └── sample-project.zip
@@ -449,7 +461,7 @@ If you have real Ignition project exports you can share (or anonymized versions)
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/Nodeblue-AI/ignition-mcp-server/blob/main/LICENSE)
 
 ---
 

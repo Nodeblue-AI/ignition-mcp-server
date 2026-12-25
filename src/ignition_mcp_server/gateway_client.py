@@ -10,6 +10,7 @@ Expects the Ignition gateway to have a WebDev module with endpoints:
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 import httpx
 
@@ -18,6 +19,12 @@ class GatewayClient:
     """HTTP client for Ignition WebDev API endpoints."""
 
     def __init__(self, base_url: str, username: str = "", password: str = "", timeout: float = 30.0):
+        # Move credentials out of the URL so they can't show up in error messages.
+        parts = urlsplit(base_url)
+        if "@" in parts.netloc:
+            username = username or unquote(parts.username or "")
+            password = password or unquote(parts.password or "")
+            base_url = urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))
         self.base_url = base_url.rstrip("/")
         self._auth = (username, password) if username else None
         self._timeout = timeout
