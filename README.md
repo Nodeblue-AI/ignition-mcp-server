@@ -1,6 +1,6 @@
 # ignition-mcp-server
 
-> The first AI-powered development tool for Ignition SCADA — an MCP server that lets any AI agent read, understand, and interact with your Ignition projects and gateways.
+> An MCP server that lets an AI agent read Ignition projects: tags, views, scripts, alarms, and queries. It can also read live values from a gateway.
 
 [![PyPI](https://img.shields.io/pypi/v/ignition-mcp-server.svg)](https://pypi.org/project/ignition-mcp-server/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -8,9 +8,7 @@
 [![MCP](https://img.shields.io/badge/protocol-MCP-green.svg)](https://modelcontextprotocol.io/)
 
 > [!NOTE]
-> **This connector is early community tooling from [Nodeblue](https://www.nodeblue.ai).** The complete system is [**Nexus**](https://www.nodeblue.ai/nexus), our industrial intelligence platform — these repos are just its connector layers.
->
-> Nexus reads and reasons over your entire operation: PLC logic, SCADA systems, live controller data, documentation, fault history, and MES/ERP records. It works across vendors — Rockwell, Siemens, Ignition, the CODESYS family, and 500+ more brands through PLCopen. It diagnoses faults on the running line, holds a persistent memory of the operation, and answers in plain English, cited to the source.
+> Built by [Nodeblue](https://www.nodeblue.ai), an independent applied research lab. [Nexus](https://www.nodeblue.ai/nexus), our research system for understanding control systems, was first built on these connectors.
 
 ### The Nodeblue open-source connectors
 
@@ -26,25 +24,25 @@
 
 `ignition-mcp-server` connects AI agents (Claude, GPT, local LLMs) to your Ignition SCADA projects via the [Model Context Protocol](https://modelcontextprotocol.io/). It gives the AI structured access to:
 
-- **Tags** — browse tag hierarchies, filter by folder path, see data types and values
-- **Perspective Views** — read component trees, bindings, event handlers, and styles
-- **Scripts** — read project library scripts and gateway event scripts with scope info
-- **UDTs** — list and inspect User Defined Type definitions with member details
-- **Alarm Pipelines** — read alarm notification configurations with stages, profiles, and transitions
-- **Named Queries** — read SQL query definitions with parameters, database targets, and types
-- **Live Tag Read/Write** — read tag values on a running Ignition gateway via WebDev; writes are opt-in (`--enable-writes`)
-- **Script Execution** — run Python scripts on the gateway in gateway scope (opt-in, `--enable-writes`)
-- **Tag History** — query historical tag data with time range filtering
+- **Tags**: browse tag hierarchies, filter by folder path, see data types and values
+- **Perspective Views**: read component trees, bindings, event handlers, and styles
+- **Scripts**: read project library scripts and gateway event scripts with scope info
+- **UDTs**: list and inspect User Defined Type definitions with member details
+- **Alarm Pipelines**: read alarm notification configurations with stages, profiles, and transitions
+- **Named Queries**: read SQL query definitions with parameters, database targets, and types
+- **Live Tag Read/Write**: read tag values on a running Ignition gateway via WebDev; writes are opt-in (`--enable-writes`)
+- **Script Execution**: run Python scripts on the gateway in gateway scope (opt-in, `--enable-writes`)
+- **Tag History**: query historical tag data with time range filtering
 
 Works with both **Ignition 8.1+ project exports** (`.zip` files) and **8.3+ filesystem-based projects** (direct directory access).
 
 ## Why This Exists
 
-Ignition has ~300,000+ installations worldwide and **zero AI tooling** — no vendor copilot, no third-party tools, no academic research. Every other major automation platform (Siemens, Rockwell, Schneider) has AI assistants. Ignition has nothing.
+An Ignition project spreads its behavior across tags, views, scripts, alarm pipelines, and named queries. We wanted to find out whether an agent can answer questions about a project when it can read each of those directly.
 
-This server fills that gap. It's open-source, agent-agnostic, and works offline.
+This server parses them with ordinary code and returns them as structured data. The model's explanation can still be wrong, so check it against the project.
 
-Built and maintained by [Nodeblue](https://www.nodeblue.ai). These connectors are early community tooling from our work on [Nexus](https://www.nodeblue.ai/nexus), where this capability ships production-grade — alongside cross-vendor correlation, live fault diagnosis, and a persistent memory of the operation.
+It works offline from a project folder or export. The gateway connection is optional, and writes are off by default.
 
 ---
 
@@ -59,7 +57,7 @@ Requires Python 3.10+.
 To install from source instead:
 
 ```bash
-git clone https://github.com/nodeblue-ai/ignition-mcp-server.git
+git clone https://github.com/Nodeblue-AI/ignition-mcp-server.git
 cd ignition-mcp-server
 pip install .
 ```
@@ -68,7 +66,7 @@ pip install .
 
 ## Quick Start
 
-### stdio (local — kiro-cli, Claude Desktop, Claude Code)
+### stdio (local)
 
 ```bash
 ignition-mcp-server
@@ -86,7 +84,7 @@ ignition-mcp-server --transport sse --port 8080
 ignition-mcp-server --gateway-url https://my-gateway:8088 --gateway-username admin --gateway-password changeme
 ```
 
-This enables the read-only live tools: `read_tag` and `get_history`. Requires the [WebDev module](https://docs.inductiveautomation.com/docs/8.1/appendix/modules/web-dev-module) on the gateway with API endpoints configured (see [Gateway Setup](#gateway-setup) below).
+This enables the read-only live tools: `read_tag` and `get_history`. Requires the [WebDev module](https://www.docs.inductiveautomation.com/docs/8.1/ignition-modules/web-dev) on the gateway with API endpoints configured (see [Gateway Setup](#gateway-setup) below).
 
 > [!WARNING]
 > **Live writes are disabled by default.** `write_tag` and `execute_script` can change values on a running SCADA system and actuate real equipment. To enable them, you must explicitly opt in with `--enable-writes`:
@@ -95,15 +93,35 @@ This enables the read-only live tools: `read_tag` and `get_history`. Requires th
 > ignition-mcp-server --gateway-url https://my-gateway:8088 --enable-writes
 > ```
 >
-> Only do this against non-production gateways, or when you fully understand what the connected AI agent is allowed to touch. Gated, audited, human-approved live writes are part of [Nexus](https://www.nodeblue.ai/nexus).
+> Only do this against non-production gateways, or when you fully understand what the connected AI agent is allowed to touch.
 
 ---
 
 ## Configuration
 
-### kiro-cli
+Install the package first, then add it to the tool you use.
 
-Add to your `~/.kiro/settings.json`:
+### Claude Code
+
+```bash
+claude mcp add ignition -- ignition-mcp-server
+```
+
+### Codex
+
+```bash
+codex mcp add ignition -- ignition-mcp-server
+```
+
+### Grok Build
+
+```bash
+grok mcp add ignition -- ignition-mcp-server
+```
+
+### Cursor and Claude Desktop
+
+Add to `~/.cursor/mcp.json` for Cursor, or `claude_desktop_config.json` for Claude Desktop:
 
 ```json
 {
@@ -116,37 +134,41 @@ Add to your `~/.kiro/settings.json`:
 }
 ```
 
-With live gateway access:
+### VS Code (GitHub Copilot)
+
+Add to `.vscode/mcp.json` in your workspace:
 
 ```json
 {
-  "mcpServers": {
+  "servers": {
     "ignition": {
-      "command": "ignition-mcp-server",
-      "args": ["--gateway-url", "https://my-gateway:8088"]
-    }
-  }
-}
-```
-
-### Claude Desktop
-
-Add to your Claude Desktop MCP config:
-
-```json
-{
-  "mcpServers": {
-    "ignition": {
+      "type": "stdio",
       "command": "ignition-mcp-server",
       "args": []
     }
   }
 }
+```
+
+Any other client that supports MCP over stdio can run the `ignition-mcp-server` command directly.
+
+### With a live gateway
+
+Add the gateway flag after the command. For example, in Claude Code:
+
+```bash
+claude mcp add ignition -- ignition-mcp-server --gateway-url https://my-gateway:8088
+```
+
+In a JSON config, put the flag in `args`:
+
+```json
+"args": ["--gateway-url", "https://my-gateway:8088"]
 ```
 
 ### SSE (remote)
 
-Start the server on your engineering workstation:
+Start the server on your engineering workstation. It has no login of its own, so keep it on a network you trust:
 
 ```bash
 ignition-mcp-server --transport sse --host 0.0.0.0 --port 8080
@@ -165,7 +187,7 @@ Health check. Returns `"pong"`.
 Browse tags in the project. Optionally filter by folder path and tag provider.
 
 ```
-get_tags("/path/to/project", "Conveyors/Line1")
+get_tags("/path/to/project", "Pumps/P101")
 get_tags("/path/to/project", "", "edge")
 ```
 
@@ -234,8 +256,8 @@ Returns the SQL text, parameter definitions with data types and defaults, target
 Read the current value of one or more tags from a live gateway. Comma-separate for multiple tags.
 
 ```
-read_tag("[default]Conveyors/Line1/Speed")
-read_tag("[default]Conveyors/Line1/Speed, [default]Conveyors/Line1/Running")
+read_tag("[default]Pumps/P101/Speed")
+read_tag("[default]Pumps/P101/Speed, [default]Pumps/P101/Running")
 ```
 
 Requires `--gateway-url` at startup.
@@ -244,7 +266,7 @@ Requires `--gateway-url` at startup.
 Write a value to a tag on a live gateway. Handles boolean/numeric coercion automatically.
 
 ```
-write_tag("[default]Conveyors/Line1/Speed", "1800")
+write_tag("[default]Pumps/P101/Speed", "1800")
 ```
 
 **Disabled by default.** Requires `--gateway-url` **and** `--enable-writes` at startup.
@@ -253,7 +275,7 @@ write_tag("[default]Conveyors/Line1/Speed", "1800")
 Execute a Python script on the Ignition gateway in gateway scope.
 
 ```
-execute_script("system.tag.readBlocking(['[default]Conveyors/Line1/Speed'])")
+execute_script("system.tag.readBlocking(['[default]Pumps/P101/Speed'])")
 ```
 
 **Disabled by default.** Requires `--gateway-url` **and** `--enable-writes` at startup.
@@ -262,7 +284,7 @@ execute_script("system.tag.readBlocking(['[default]Conveyors/Line1/Speed'])")
 Query historical tag data from the gateway's historian.
 
 ```
-get_history("[default]Conveyors/Line1/Speed", "2026-04-12T00:00:00Z", "2026-04-12T12:00:00Z")
+get_history("[default]Pumps/P101/Speed", "2026-04-12T00:00:00Z", "2026-04-12T12:00:00Z")
 ```
 
 Requires `--gateway-url` at startup.
@@ -281,40 +303,40 @@ Requires `--gateway-url` at startup.
 
 ## Example Conversation
 
+Using the [sample project](https://github.com/Nodeblue-AI/ignition-mcp-server/tree/main/tests/fixtures/sample-project) in this repo:
+
 ```
-You: What tags are under the Conveyors folder?
+You: Who gets notified when an alarm goes through the main pipeline?
 
-Agent calls: get_tags("/projects/MyPlant", "Conveyors")
+Agent calls: get_alarm("/projects/sample-project", "MainAlarmPipeline")
 
-Agent: The Conveyors folder contains 2 items:
-- Line1 (Folder) — 3 child tags: Running (Boolean), Speed (Float4), Faulted (Boolean)
-- Line2_Motor (UDT Instance) — type: Motor_UDT
+Agent: It waits 30 seconds, then emails operators@example.com through
+the PlantEmail profile. After that there's an escalation stage that
+texts the supervisors group through PlantSMS.
+
+You: Where does the active faults list come from?
+
+Agent calls: get_named_query("/projects/sample-project", "GetActiveFaults")
+
+Agent: It's a query against the PlantHistorian database. It reads the
+active_faults table, filters by the area you pass in, and sorts
+newest first.
 
 You: What does the Motor_UDT look like?
 
-Agent calls: get_udt("/projects/MyPlant", "Motor_UDT")
+Agent calls: get_udt("/projects/sample-project", "Motor_UDT")
 
 Agent: Motor_UDT has 3 members:
-- Running (Boolean) — Motor running status
-- Faulted (Boolean) — Motor fault status
-- Speed_RPM (Float4) — Motor speed in RPM
-Parameters: MotorName (String)
-
-You: Show me the Overview view
-
-Agent calls: get_view("/projects/MyPlant", "Overview")
-
-Agent: The Overview view has a flex container with 3 children:
-1. titleLabel (ia.display.label) — bound to view.params.title
-2. speedDisplay (ia.display.led-display) — bound to tag [default]Conveyors/Line1/Speed
-3. startButton (ia.input.button) — has 1 onClick event handler
+- Running (Boolean): motor running status
+- Faulted (Boolean): motor fault status
+- Speed_RPM (Float4): motor speed in RPM
 ```
 
 ---
 
 ## Gateway Setup
 
-The live tools (`read_tag`, `write_tag`, `execute_script`, `get_history`) require the [WebDev module](https://docs.inductiveautomation.com/docs/8.1/appendix/modules/web-dev-module) on your Ignition gateway with the following REST endpoints:
+The live tools (`read_tag`, `write_tag`, `execute_script`, `get_history`) require the [WebDev module](https://www.docs.inductiveautomation.com/docs/8.1/ignition-modules/web-dev) on your Ignition gateway with the following REST endpoints:
 
 | Endpoint | Method | Purpose |
 |---|---|---|
@@ -339,7 +361,7 @@ def doPost(request, session):
     }
 ```
 
-See the [Ignition WebDev docs](https://docs.inductiveautomation.com/docs/8.1/appendix/modules/web-dev-module) for full setup instructions.
+See the [Ignition WebDev docs](https://www.docs.inductiveautomation.com/docs/8.1/ignition-modules/web-dev) for full setup instructions.
 
 ---
 
@@ -355,7 +377,7 @@ See the [Ignition WebDev docs](https://docs.inductiveautomation.com/docs/8.1/app
 - [x] `get_history(tag_path, start, end)` — query tag history
 
 ### v0.4 — Cross-Platform Intelligence ✅
-- [x] Cross-reference Ignition tags with Studio 5000 L5X PLC logic via [bridge-mcp-server](https://github.com/nodeblue-ai/bridge-mcp-server)
+- [x] Cross-reference Ignition tags with Studio 5000 L5X PLC logic via [bridge-mcp-server](https://github.com/Nodeblue-AI/bridge-mcp-server)
 - [x] "This alarm fires when tag X goes true — here's the PLC logic that drives X"
 - [x] OPC item path extraction (`opcItemPath`, `opcServer`) in tag summaries
 
@@ -368,35 +390,22 @@ See the [Ignition WebDev docs](https://docs.inductiveautomation.com/docs/8.1/app
 - [ ] New Ignition version format support as releases come out
 - [ ] Bug fixes and edge cases from real project exports — [issues welcome](https://github.com/Nodeblue-AI/ignition-mcp-server/issues)
 
-This connector is feature-complete for its scope: **single-project comprehension plus gateway connectivity**. Development beyond that scope happens in Nexus.
+If a project doesn't parse correctly, please open an issue with a small, anonymized sample.
 
 ---
 
-## This Connector vs. Nexus
+## Where This Fits
 
-The connector is the access layer. [Nexus](https://www.nodeblue.ai/nexus) is the intelligence that sits on top of it — and of every other connector — as one system.
+This connector reads one Ignition project and, optionally, its gateway. It doesn't see the PLC logic behind the tags. [bridge-mcp-server](https://github.com/Nodeblue-AI/bridge-mcp-server) adds that for Studio 5000.
 
-| Capability | This connector | Nexus |
-|---|:---:|:---:|
-| Parse Ignition projects (tags, views, scripts, UDTs, alarms, queries) | ✅ | ✅ |
-| Live gateway read / history | ✅ | ✅ |
-| Live writes | ⚠️ opt-in flag, unaudited | ✅ gated, audited, human-approved |
-| Cross-vendor: Rockwell, Siemens, CODESYS family (500+ brands), OPC UA | — | ✅ |
-| Live fault diagnosis on the running line (root-cause, cited) | — | ✅ |
-| Knowledge layer: your manuals, SFS/DOO docs, fault history — searchable, linked to logic | — | ✅ |
-| Persistent memory of the operation across sessions | — | ✅ |
-| Script generation, view scaffolding, code generation | — | ✅ |
-| Fleet scale: auto-discovery, whole-plant inventory, monitoring, alarming | — | ✅ |
-| Local LLM / air-gapped deployment | — | ✅ |
-
-If you're evaluating this connector for anything beyond a single project on a single gateway, [talk to us about Nexus](https://www.nodeblue.ai/nexus).
+The larger question we're working on is whether a machine can understand a control system as a whole, across vendors, and cite where each answer came from. That work is [Nexus](https://www.nodeblue.ai/nexus), and it's ongoing. You can read more about [the research](https://www.nodeblue.ai/research), and we're glad to [compare notes](https://www.nodeblue.ai/contact).
 
 ---
 
 ## Development
 
 ```bash
-git clone https://github.com/nodeblue-ai/ignition-mcp-server.git
+git clone https://github.com/Nodeblue-AI/ignition-mcp-server.git
 cd ignition-mcp-server
 pip install -e .
 pip install pytest
@@ -445,5 +454,5 @@ If you have real Ignition project exports you can share (or anonymized versions)
 ---
 
 <p align="center">
-  <i>Built by <a href="https://www.nodeblue.ai">Nodeblue</a>. Early community tooling behind <a href="https://www.nodeblue.ai/nexus">Nexus</a> — the industrial intelligence system that reads your operation and answers, cited to the source.</i>
+  <i>Built by <a href="https://www.nodeblue.ai">Nodeblue</a>, the lab behind <a href="https://www.nodeblue.ai/nexus">Nexus</a>.</i>
 </p>
